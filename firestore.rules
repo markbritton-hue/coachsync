@@ -31,8 +31,7 @@ service cloud.firestore {
       );
       allow create: if request.auth != null && (
         request.resource.data.athleteId == request.auth.uid ||
-        get(/databases/$(database)/documents/users/$(request.resource.data.athleteId)).data.trainerId == request.auth.uid ||
-        isTrainer()
+        get(/databases/$(database)/documents/users/$(request.resource.data.athleteId)).data.trainerId == request.auth.uid
       );
       allow update, delete: if request.auth != null &&
         (request.auth.uid == resource.data.athleteId || isTrainer());

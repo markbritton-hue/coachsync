@@ -193,7 +193,7 @@
     <p>The all-in-one platform connecting athletes and trainers.</p>
   </div>
 
-  <div class="login-card">
+  <div class="login-card" id="mainCard">
     <h2>Sign in to CoachSync</h2>
     <div class="auth-error" id="authError"></div>
 
@@ -331,7 +331,7 @@
 
   function toggleForgotPassword(e) {
     e.preventDefault();
-    const loginCard = document.querySelector('.login-card');
+    const loginCard = document.getElementById('mainCard');
     const forgotCard = document.getElementById('forgotCard');
     const showingForgot = forgotCard.style.display !== 'none';
     forgotCard.style.display = showingForgot ? 'none' : 'block';

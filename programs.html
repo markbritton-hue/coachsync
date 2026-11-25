@@ -1014,7 +1014,7 @@
     if (!container) return;
 
     container.insertAdjacentHTML('beforeend', `
-      <div class="exercise-builder-row" id="ex-${idx}" data-day="${dayIdx}">
+      <div class="exercise-builder-row" id="ex-${idx}" data-day="${dayIdx}" data-ex-idx="${idx}">
         <button class="remove-ex" onclick="removeExercise(${idx}, ${dayIdx})" title="Remove"><i class="fa-solid fa-xmark"></i></button>
         <div class="ex-grid">
           <div>
@@ -1066,7 +1066,7 @@
             <span class="ex-mini-label"><i class="fa-solid fa-video" style="color:#83B7DE;margin-right:4px;"></i>Instructional Video Link</span>
             <input class="ex-input" id="ex-video-${idx}" placeholder="https://youtube.com/watch?v=..." value="${esc(data.videoUrl||'')}" />
           </div>
-          <div class="ex-weekly-strip${hasWeekly ? ' open' : ''}" id="ex-weekly-strip-${idx}"></div>
+          <div class="ex-weekly-strip${hasWeekly ? ' open' : ''}" id="ex-weekly-strip-${idx}" data-ex-idx="${idx}"></div>
         </div>
       </div>`);
 
@@ -1113,7 +1113,7 @@
     if (rows.length === 0) { showToast('No exercises on this day yet.', 'error'); return; }
 
     rows.forEach(row => {
-      const idx = row.id.split('-')[1];
+      const idx = row.dataset.exIdx;
       const strip = document.getElementById(`ex-weekly-strip-${idx}`);
       const btn   = document.getElementById(`ex-weekly-toggle-${idx}`);
       if (!strip) return;
@@ -1136,7 +1136,7 @@
 
   function resizeAllWeeklyStrips() {
     document.querySelectorAll('.ex-weekly-strip[data-rendered]').forEach(strip => {
-      const idx = strip.id.split('-')[3];
+      const idx = strip.dataset.exIdx;
       const current = collectWeeklyPercents(idx);
       renderWeeklyStrip(idx, current);
     });
@@ -1204,7 +1204,7 @@
       if (!list) { result.push({ label: `Day ${d+1}`, exercises: [] }); continue; }
       const rows = list.querySelectorAll('.exercise-builder-row');
       const exercises = [...rows].map(row => {
-        const idx = row.id.split('-')[1];
+        const idx = row.dataset.exIdx;
         return {
           name:     (document.getElementById('ex-name-'  + idx)?.value  || '').trim(),
           sets:     (document.getElementById('ex-sets-'  + idx)?.value  || '').trim(),
@@ -1213,6 +1213,8 @@
           weight:   (document.getElementById('ex-weight-'+ idx)?.value  || '').trim(),
           percent:  (document.getElementById('ex-percent-'+ idx)?.value || '').trim(),
           targetWeight: getTargetWeightValue(idx),
+          weeklyPercents: document.getElementById(`ex-weekly-strip-${idx}`)?.classList.contains('open')
+            ? collectWeeklyPercents(idx) : [],
           rest:     (document.getElementById('ex-rest-'  + idx)?.value  || '').trim(),
           notes:    (document.getElementById('ex-notes-' + idx)?.value  || '').trim(),
           videoUrl: (document.getElementById('ex-video-' + idx)?.value  || '').trim(),

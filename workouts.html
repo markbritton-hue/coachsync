@@ -20,6 +20,7 @@
       display: flex; align-items: center; justify-content: space-between;
       padding: 6px 12px; border-bottom: 1px solid rgba(53,102,171,0.15);
       background: rgba(28,28,28,0.6);
+      position: sticky; top: 0; z-index: 200;
     }
     .nav-brand { display: flex; align-items: center; gap: 10px; }
     .nav-right { display: flex; align-items: center; gap: 8px; }
@@ -116,9 +117,11 @@
 
     /* Timer tools */
     .timer-tools {
-      background: rgba(17,64,132,0.72); border: 1px solid rgba(131,183,222,0.16);
+      background: rgba(17,64,132,0.92); border: 1px solid rgba(131,183,222,0.16);
       border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;
       display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center;
+      position: sticky; top: 86px; z-index: 100;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
     .timer-display {
       font-size: 1.35rem; font-weight: 900; color: #83B7DE; line-height: 1;
@@ -144,6 +147,46 @@
       color: rgba(255,255,255,0.7); font-size: 0.84rem;
     }
     .skip-banner.visible { display: block; }
+
+    /* Per-exercise skip */
+    .exercise-card.ex-skipped {
+      border-color: rgba(245,158,11,0.2); background: rgba(245,158,11,0.03);
+    }
+    .exercise-card.ex-skipped .exercise-name {
+      text-decoration: line-through; color: rgba(255,255,255,0.3);
+    }
+    .exercise-card.ex-skipped .exercise-details span { opacity: 0.4; }
+    .btn-ex-skip {
+      background: none; border: 1px solid rgba(245,158,11,0.25);
+      color: rgba(245,158,11,0.6); font-size: 0.72rem; font-weight: 600;
+      padding: 3px 10px; border-radius: 15px; cursor: pointer; transition: all 0.2s;
+      display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+    }
+    .btn-ex-skip:hover { border-color: #f59e0b; color: #f59e0b; }
+    .btn-ex-skip.is-skipped { border-color: #f59e0b; color: #f59e0b; background: rgba(245,158,11,0.08); }
+
+    /* Previous week weight reference */
+    .prev-weight {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 0.72rem; color: rgba(131,183,222,0.65);
+      background: rgba(131,183,222,0.06); border: 1px solid rgba(131,183,222,0.15);
+      border-radius: 10px; padding: 1px 7px; margin-top: 4px;
+    }
+
+    /* Start Workout banner */
+    .start-workout-banner {
+      text-align: center; padding: 18px 20px; margin-bottom: 10px;
+      background: rgba(53,102,171,0.07); border: 1px solid rgba(53,102,171,0.2);
+      border-radius: 12px;
+    }
+    .btn-start-workout {
+      background: linear-gradient(135deg, #3566AB, #1a4f8a);
+      border: none; color: white; font-weight: 700;
+      padding: 12px 32px; border-radius: 25px; font-size: 1rem;
+      cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 16px rgba(53,102,171,0.4);
+      display: inline-flex; align-items: center; gap: 8px; margin-top: 10px;
+    }
+    .btn-start-workout:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(53,102,171,0.5); }
     .week-nav {
       background: rgba(17,64,132,0.68); border: 1px solid rgba(53,102,171,0.14);
       border-radius: 10px; padding: 9px 12px; margin-bottom: 10px;
@@ -428,7 +471,14 @@
 
       <div class="skip-banner" id="skipBanner"></div>
 
-      <div class="timer-tools">
+      <div id="startWorkoutBanner" class="start-workout-banner" style="display:none;">
+        <div style="color:rgba(255,255,255,0.5);font-size:0.88rem;">Review your workout below, then start when you're ready.</div>
+        <button class="btn-start-workout" onclick="startWorkout()">
+          <i class="fa-solid fa-play"></i> Start Workout
+        </button>
+      </div>
+
+      <div class="timer-tools" id="timerBlock">
         <div>
           <div class="timer-label" id="timerModeLabel">Rest Timer</div>
           <div class="timer-display" id="timerDisplay">0:00</div>
@@ -440,7 +490,7 @@
           <button class="btn-tool" id="btnStopwatch" onclick="toggleStopwatch()">
             <i class="fa-solid fa-stopwatch"></i> Start
           </button>
-          <button class="btn-tool" onclick="resetTimerTool()">
+          <button class="btn-tool" id="btnResetTimer" onclick="resetTimerTool()">
             <i class="fa-solid fa-rotate-left"></i> Reset
           </button>
           <button class="btn-tool warn" onclick="skipWorkout()">
@@ -520,6 +570,9 @@
   let timerInterval  = null;
   let timerSeconds   = 0;
   let timerRunning   = false;
+  let skipped        = new Set();
+  let workoutStarted = false;
+  let prevWeights    = new Map();
   const todayKey     = new Date().toISOString().split('T')[0];
 
   // Compute week + day from programStartDate and daysPerWeek
@@ -648,11 +701,15 @@
     todayDay      = pos.day;
     currentWeek   = _restoreWeek || pos.week;
     currentDay    = _restoreDay  || pos.day;
+    if (!_restoreWeek) restoreWeekFromStorage();
     completed     = new Set();
     exerciseNotes = {};
+    skipped       = new Set();
+    workoutStarted = false;
     todayLogId    = null;
 
     await loadDayLog();
+    await loadPrevWeights();
     renderProgram();
     document.getElementById('programContent').style.display = 'block';
   }
@@ -670,18 +727,23 @@
       return data.day === currentDay && data.programName === programData.name;
     });
     if (logDoc) {
-      todayLogId    = logDoc.id;
-      const data    = logDoc.data();
-      completed     = normalizeCompletedKeys(data.completedExercises || []);
-      exerciseNotes = data.exerciseNotes || {};
-      workoutStatus = data.status || 'in_progress';
-      skipReason    = data.skippedReason || '';
+      todayLogId     = logDoc.id;
+      const data     = logDoc.data();
+      completed      = normalizeCompletedKeys(data.completedExercises || []);
+      exerciseNotes  = data.exerciseNotes || {};
+      workoutStatus  = data.status || 'in_progress';
+      skipReason     = data.skippedReason || '';
+      skipped        = new Set((data.skippedExercises || []).map(String));
+      workoutStarted = workoutStatus === 'completed' || workoutStatus === 'skipped'
+                       || completed.size > 0 || skipped.size > 0 || !!data.startedAt;
     } else {
-      todayLogId    = null;
-      completed     = new Set();
-      exerciseNotes = {};
-      workoutStatus = 'in_progress';
-      skipReason    = '';
+      todayLogId     = null;
+      completed      = new Set();
+      exerciseNotes  = {};
+      workoutStatus  = 'in_progress';
+      skipReason     = '';
+      skipped        = new Set();
+      workoutStarted = false;
     }
   }
 
@@ -771,7 +833,9 @@
   // ── Switch to a different day within the current week ──
   async function setDay(day) {
     currentDay = day;
+    workoutStarted = false;
     await loadDayLog();
+    saveWeekToStorage();
     document.querySelectorAll('.day-tab').forEach((btn, i) => {
       btn.classList.toggle('active', i + 1 === day);
     });
@@ -784,7 +848,10 @@
   async function changeWeek(delta) {
     const totalWeeks = getTotalWeeks();
     currentWeek = Math.max(1, Math.min(totalWeeks, currentWeek + delta));
+    workoutStarted = false;
     await loadDayLog();
+    await loadPrevWeights();
+    saveWeekToStorage();
     renderDayTabs();
     renderExercises();
     resetTimerTool();
@@ -801,7 +868,7 @@
         return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
       }
     }
-    return ex.targetWeight || '';
+    return ex.targetWeight ?? '';
   }
 
   function getDayExercises() {
@@ -845,11 +912,30 @@
       return;
     }
 
+    // Show/hide start banner and timer based on workout state
+    const startBanner = document.getElementById('startWorkoutBanner');
+    const timerBlock  = document.getElementById('timerBlock');
+    const btnLog      = document.getElementById('btnLog');
+    if (workoutStatus === 'completed' || workoutStatus === 'skipped') {
+      startBanner.style.display = 'none';
+      timerBlock.style.display  = 'none';
+      btnLog.style.display      = 'none';
+    } else if (workoutStarted) {
+      startBanner.style.display = 'none';
+      timerBlock.style.display  = '';
+      btnLog.style.display      = '';
+    } else {
+      startBanner.style.display = 'block';
+      timerBlock.style.display  = 'none';
+      btnLog.style.display      = 'none';
+    }
+
     dayExercises.forEach(ex => {
       const gi      = ex.globalIndex;
       const li      = ex.localIndex;
       const key     = li.toString();
       const done    = completed.has(key);
+      const isSkip  = skipped.has(key);
       const noteKey = `${currentDay}_${li}`;
       const legacyNoteKey = `${currentDay}_${gi}`;
       const note    = exerciseNotes[noteKey] || exerciseNotes[legacyNoteKey] || '';
@@ -860,11 +946,13 @@
       const metricIcon = ex.type === 'Timed' ? 'fa-stopwatch' : ex.type === 'Cals' ? 'fa-fire' : 'fa-repeat';
 
       const card = document.createElement('div');
-      card.className = 'exercise-card' + (done ? ' completed' : '');
+      card.className = 'exercise-card' + (done ? ' completed' : '') + (isSkip ? ' ex-skipped' : '');
       card.id = 'ex-' + li;
       card.style.cursor = 'pointer';
-      card.title = 'Tap to start guided exercise';
+      card.title = workoutStarted ? 'Tap to start guided exercise' : 'Start the workout to begin';
       card.addEventListener('click', () => {
+        if (!workoutStarted) { showToast('Tap "Start Workout" to begin.'); return; }
+        if (isSkip) return;
         const url = `exercise.html?program=${encodeURIComponent(programData.name)}&ex=${gi}&completeKey=${li}&week=${currentWeek}&day=${currentDay}&logId=${todayLogId || ''}&returnTo=workouts.html`;
         window.location.href = url;
       });
@@ -878,6 +966,7 @@
       checkbox.innerHTML = '<i class="fa-solid fa-check"></i>';
       checkbox.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (!workoutStarted) { showToast('Tap "Start Workout" to begin.'); return; }
         toggleExercise(li);
       });
 
@@ -898,6 +987,15 @@
 
       info.appendChild(nameEl);
       info.appendChild(details);
+
+      // Previous week weight reference
+      const prevW = currentWeek > 1 ? prevWeights.get(ex.name) : null;
+      if (prevW) {
+        const prevBadge = document.createElement('div');
+        prevBadge.className = 'prev-weight';
+        prevBadge.innerHTML = `<i class="fa-solid fa-clock-rotate-left" style="font-size:0.65rem;"></i> Wk ${currentWeek - 1}: ${esc(prevW)}`;
+        info.appendChild(prevBadge);
+      }
 
       if (ex.notes) {
         const trainerNote = document.createElement('div');
@@ -938,6 +1036,17 @@
       noteBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleNote(li); });
       rightBtns.appendChild(noteBtn);
 
+      if (workoutStarted) {
+        const skipBtn = document.createElement('button');
+        skipBtn.className = 'btn-ex-skip' + (isSkip ? ' is-skipped' : '');
+        skipBtn.id = 'skip-btn-' + li;
+        skipBtn.innerHTML = isSkip
+          ? '<i class="fa-solid fa-rotate-left"></i> Undo'
+          : '<i class="fa-solid fa-forward-step"></i> Skip';
+        skipBtn.addEventListener('click', (e) => { e.stopPropagation(); skipExercise(li); });
+        rightBtns.appendChild(skipBtn);
+      }
+
       topRow.append(checkbox, info, rightBtns);
 
       // Note editor
@@ -967,9 +1076,13 @@
       skipReason = '';
     }
     const key = localIndex.toString();
+    skipped.delete(key); // completing overrides any skip
     completed.has(key) ? completed.delete(key) : completed.add(key);
     const card = document.getElementById('ex-' + localIndex);
     card.classList.toggle('completed', completed.has(key));
+    card.classList.remove('ex-skipped');
+    const skipBtn = document.getElementById('skip-btn-' + localIndex);
+    if (skipBtn) { skipBtn.classList.remove('is-skipped'); skipBtn.innerHTML = '<i class="fa-solid fa-forward-step"></i> Skip'; }
     updateProgress();
     saveProgress();
   }
@@ -978,15 +1091,23 @@
   function updateProgress() {
     const dayExercises = getDayExercises();
     const validKeys = new Set(dayExercises.map(ex => ex.localIndex.toString()));
-    const total = dayExercises.length;
-    const done  = Array.from(completed).filter(key => validKeys.has(key)).length;
+    const total     = dayExercises.length;
+    const done      = Array.from(completed).filter(key => validKeys.has(key)).length;
+    const skippedCt = Array.from(skipped).filter(key => validKeys.has(key)).length;
+    const actioned  = done + skippedCt;
     document.getElementById('dayProgressLabel').textContent = `Week ${currentWeek} · Day ${currentDay} Progress`;
-    document.getElementById('progressText').textContent = workoutStatus === 'skipped'
-      ? 'Skipped'
-      : `${done} / ${total} exercises`;
+    let progressText;
+    if (workoutStatus === 'skipped') {
+      progressText = 'Day Skipped';
+    } else if (skippedCt > 0) {
+      progressText = `${done} / ${total} completed · ${skippedCt} skipped`;
+    } else {
+      progressText = `${done} / ${total} exercises`;
+    }
+    document.getElementById('progressText').textContent = progressText;
     document.getElementById('progressBar').style.width = workoutStatus === 'skipped'
       ? '100%'
-      : (total ? (done / total * 100) + '%' : '0%');
+      : (total ? (actioned / total * 100) + '%' : '0%');
     document.getElementById('progressBar').style.background = workoutStatus === 'skipped'
       ? 'linear-gradient(90deg,#808080,#a3a3a3)'
       : 'linear-gradient(90deg,#3566AB,#83B7DE)';
@@ -1027,6 +1148,12 @@
       : '<i class="fa-solid fa-stopwatch"></i> Start';
     document.getElementById('btnStopwatch').classList.toggle('active', timerMode === 'stopwatch' && timerRunning);
     restBtn.classList.toggle('active', timerMode === 'rest' && timerRunning);
+    const resetBtn = document.getElementById('btnResetTimer');
+    if (resetBtn) {
+      resetBtn.innerHTML = timerRunning
+        ? '<i class="fa-solid fa-rotate-left"></i> Restart'
+        : '<i class="fa-solid fa-rotate-left"></i> Reset';
+    }
   }
 
   function stopTimerInterval() {
@@ -1069,9 +1196,20 @@
   }
 
   function resetTimerTool() {
-    stopTimerInterval();
-    timerSeconds = 0;
-    renderTimerTools();
+    if (timerRunning) {
+      if (timerMode === 'rest') {
+        startProgrammedRest(); // restart from full rest duration
+      } else {
+        // stopwatch: restart from 0
+        stopTimerInterval();
+        timerSeconds = 0;
+        toggleStopwatch();
+      }
+    } else {
+      stopTimerInterval();
+      timerSeconds = 0;
+      renderTimerTools();
+    }
   }
 
   // ── Toggle note editor ──
@@ -1118,6 +1256,7 @@
         day:                currentDay,
         date:               dateForWeekDay(currentWeek, currentDay),
         completedExercises: Array.from(completed).filter(key => validKeys.has(key)),
+        skippedExercises:   Array.from(skipped).filter(key => validKeys.has(key)),
         exerciseNames:      dayExercises.map(ex => ex.name),
         exerciseIndexes:    dayExercises.map(ex => ex.globalIndex),
         exerciseNotes:      exerciseNotes,
@@ -1275,6 +1414,125 @@
     renderExercises();
     resetTimerTool();
     showToast('Workout reset — starting fresh!');
+  }
+
+  // ── Start workout (preview → active) ──
+  async function startWorkout() {
+    workoutStarted = true;
+    document.getElementById('startWorkoutBanner').style.display = 'none';
+    document.getElementById('timerBlock').style.display  = '';
+    document.getElementById('btnLog').style.display      = '';
+
+    // Record startedAt in Firestore so trainers can see when the athlete began
+    const dayExercises = getDayExercises();
+    const startData = {
+      athleteId:      currentUser.uid,
+      programName:    programData.name,
+      week:           currentWeek,
+      day:            currentDay,
+      date:           dateForWeekDay(currentWeek, currentDay),
+      status:         'in_progress',
+      startedAt:      firebase.firestore.FieldValue.serverTimestamp(),
+      completedExercises: Array.from(completed),
+      skippedExercises:   Array.from(skipped),
+      exerciseNames:  dayExercises.map(ex => ex.name),
+      totalExercises: dayExercises.length,
+      updatedAt:      firebase.firestore.FieldValue.serverTimestamp()
+    };
+    try {
+      if (todayLogId) {
+        await db.collection('workoutLogs').doc(todayLogId).update({
+          startedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      } else {
+        startData.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+        const ref = await db.collection('workoutLogs').add(startData);
+        todayLogId = ref.id;
+      }
+    } catch(e) { console.error('Error recording start:', e); }
+
+    renderExercises();
+    renderTimerTools();
+  }
+
+  // ── Skip individual exercise ──
+  function skipExercise(localIndex) {
+    const key = localIndex.toString();
+    if (skipped.has(key)) {
+      skipped.delete(key);
+    } else {
+      skipped.add(key);
+      completed.delete(key); // skip overrides complete
+      if (workoutStatus === 'skipped' || workoutStatus === 'completed') {
+        workoutStatus = 'in_progress';
+        skipReason = '';
+      }
+    }
+    const card    = document.getElementById('ex-' + localIndex);
+    const skipBtn = document.getElementById('skip-btn-' + localIndex);
+    if (card) {
+      card.classList.toggle('ex-skipped', skipped.has(key));
+      card.classList.toggle('completed', completed.has(key));
+    }
+    if (skipBtn) {
+      skipBtn.classList.toggle('is-skipped', skipped.has(key));
+      skipBtn.innerHTML = skipped.has(key)
+        ? '<i class="fa-solid fa-rotate-left"></i> Undo'
+        : '<i class="fa-solid fa-forward-step"></i> Skip';
+    }
+    updateProgress();
+    saveProgress();
+  }
+
+  // ── Week/day persistence ──
+  function saveWeekToStorage() {
+    if (!currentUser || !programData) return;
+    try {
+      localStorage.setItem(
+        `cs_wk_${currentUser.uid}_${programData.name}`,
+        JSON.stringify({ week: currentWeek, day: currentDay })
+      );
+    } catch(e) {}
+  }
+
+  function restoreWeekFromStorage() {
+    if (!currentUser || !programData) return;
+    try {
+      const raw = localStorage.getItem(`cs_wk_${currentUser.uid}_${programData.name}`);
+      if (!raw) return;
+      const { week, day } = JSON.parse(raw);
+      const totalWeeks = getTotalWeeks();
+      const numDays    = parseInt(programData.daysPerWeek, 10) || 1;
+      if (week >= 1 && week <= totalWeeks && day >= 1 && day <= numDays) {
+        currentWeek = week;
+        currentDay  = day;
+      }
+    } catch(e) {}
+  }
+
+  // ── Load previous week's exercise weights ──
+  async function loadPrevWeights() {
+    prevWeights = new Map();
+    if (currentWeek <= 1 || !programData._startDate) return;
+    try {
+      const prevWeekStart = dateForWeekDay(currentWeek - 1, 1);
+      const prevWeekEnd   = dateForWeekDay(currentWeek, 1);
+      const snap = await db.collection('exerciseLogs')
+        .where('athleteId', '==', currentUser.uid)
+        .get();
+      snap.docs.forEach(d => {
+        const data = d.data();
+        if (data.programName !== programData.name) return;
+        if (!data.date || data.date < prevWeekStart || data.date >= prevWeekEnd) return;
+        const lastWeightSet = (data.sets || []).filter(s => s.weight).pop();
+        if (lastWeightSet && !prevWeights.has(data.exerciseName)) {
+          prevWeights.set(data.exerciseName, lastWeightSet.weight);
+        }
+      });
+    } catch(e) {
+      console.error('Error loading prev weights:', e);
+    }
   }
 
   // ── Load history ──

@@ -529,6 +529,7 @@
 
   // Calendar date (YYYY-MM-DD) for a given program week/day.
   function dateForWeekDay(startDateMs, daysPerWeek, week, day) {
+    if (!startDateMs) return new Date().toISOString().split('T')[0];
     const msPerDay = 86400000;
     const startDay = Math.floor(startDateMs / msPerDay);
     const dayIndex = (week - 1) * daysPerWeek + (day - 1);
@@ -588,7 +589,12 @@
     }
 
     await loadAllDayLogs();
+    const savedDay = viewingDay;
     renderDayTabs();
+    if (viewingDay !== savedDay) {
+      viewingDay = savedDay;
+      document.querySelectorAll('.day-tab').forEach((btn, i) => btn.classList.toggle('active', i + 1 === viewingDay));
+    }
     renderToday();
   }
 
@@ -613,7 +619,7 @@
         return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
       }
     }
-    return ex.targetWeight || '';
+    return ex.targetWeight ?? '';
   }
 
   function getDayExercises(dayNumber) {

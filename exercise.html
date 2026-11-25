@@ -566,7 +566,7 @@
         return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
       }
     }
-    return ex.targetWeight || '';
+    return ex.targetWeight ?? '';
   }
 
   function initExercise() {
@@ -873,6 +873,8 @@
         programName:  programName,
         exerciseName: ex.name,
         exerciseIndex: exIndex,
+        week:         paramWeek,
+        day:          paramDay,
         type:         ex.type || 'Reps',
         prescribed: {
           sets:   ex.sets   || null,
