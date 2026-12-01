@@ -938,9 +938,10 @@
         targetWeight: getTargetWeightValue(idx),
         weeklyPercents: document.getElementById(`ex-weekly-strip-${idx}`)?.classList.contains('open')
           ? collectWeeklyPercents(idx) : [],
-        rest:     (document.getElementById('ex-rest-'  + idx)?.value  || '').trim(),
-        notes:    (document.getElementById('ex-notes-' + idx)?.value  || '').trim(),
-        videoUrl: (document.getElementById('ex-video-' + idx)?.value  || '').trim(),
+        rest:        (document.getElementById('ex-rest-'  + idx)?.value  || '').trim(),
+        notes:       (document.getElementById('ex-notes-' + idx)?.value  || '').trim(),
+        videoUrl:    (document.getElementById('ex-video-' + idx)?.value  || '').trim(),
+        substitutes: (document.getElementById('ex-subs-'  + idx)?.value  || '').split(',').map(s => s.trim()).filter(Boolean),
       };
     }).filter(ex => ex.name);
 
@@ -1065,6 +1066,10 @@
           <div class="ex-notes" style="margin-top:6px;">
             <span class="ex-mini-label"><i class="fa-solid fa-video" style="color:#83B7DE;margin-right:4px;"></i>Instructional Video Link</span>
             <input class="ex-input" id="ex-video-${idx}" placeholder="https://youtube.com/watch?v=..." value="${esc(data.videoUrl||'')}" />
+          </div>
+          <div class="ex-notes" style="margin-top:6px;">
+            <span class="ex-mini-label"><i class="fa-solid fa-shuffle" style="color:#a78bfa;margin-right:4px;"></i>Allowed Substitutes <span style="font-weight:400;text-transform:none;opacity:0.6;">(comma-separated)</span></span>
+            <input class="ex-input" id="ex-subs-${idx}" placeholder="e.g. Dumbbell Press, Machine Press" value="${esc((data.substitutes||[]).join(', '))}" />
           </div>
           <div class="ex-weekly-strip${hasWeekly ? ' open' : ''}" id="ex-weekly-strip-${idx}" data-ex-idx="${idx}"></div>
         </div>

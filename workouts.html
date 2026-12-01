@@ -181,6 +181,76 @@
       border-radius: 10px; padding: 2px 8px; font-weight: 700; white-space: nowrap;
     }
 
+    /* Substitute badge on card */
+    .sub-badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 0.68rem; color: rgba(167,139,250,0.9);
+      background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.3);
+      border-radius: 10px; padding: 1px 7px; font-weight: 700; white-space: nowrap;
+    }
+
+    /* Substitute button */
+    .btn-ex-sub {
+      font-size: 0.72rem; font-weight: 700; padding: 4px 10px;
+      border-radius: 20px; border: 1px solid rgba(167,139,250,0.4);
+      background: none; color: rgba(167,139,250,0.75); cursor: pointer;
+      transition: all 0.15s; white-space: nowrap;
+    }
+    .btn-ex-sub:hover { border-color: #a78bfa; color: #a78bfa; background: rgba(167,139,250,0.08); }
+    .btn-ex-sub.is-subbed { border-color: #a78bfa; color: #a78bfa; background: rgba(167,139,250,0.08); }
+
+    /* Substitute modal */
+    .sub-modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      z-index: 2000; display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .sub-modal {
+      background: linear-gradient(135deg, #1a2540, #1C1C1C);
+      border: 1px solid rgba(167,139,250,0.3); border-radius: 18px;
+      padding: 24px; width: 100%; max-width: 420px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+    }
+    .sub-modal h3 {
+      font-size: 1rem; font-weight: 800; color: rgba(255,255,255,0.9);
+      margin: 0 0 4px;
+    }
+    .sub-modal .sub-original {
+      font-size: 0.78rem; color: rgba(255,255,255,0.4); margin-bottom: 16px;
+    }
+    .sub-chips {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;
+    }
+    .sub-chip {
+      font-size: 0.8rem; font-weight: 600; padding: 6px 14px;
+      border-radius: 20px; border: 1px solid rgba(167,139,250,0.35);
+      background: rgba(167,139,250,0.07); color: rgba(167,139,250,0.85);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .sub-chip:hover, .sub-chip.selected {
+      background: rgba(167,139,250,0.18); border-color: #a78bfa; color: #a78bfa;
+    }
+    .sub-modal-input {
+      background: rgba(28,28,28,0.7); border: 1px solid rgba(167,139,250,0.25);
+      color: white; border-radius: 8px; padding: 10px 12px;
+      width: 100%; font-size: 0.9rem; outline: none; box-sizing: border-box;
+      margin-bottom: 14px;
+    }
+    .sub-modal-input:focus { border-color: #a78bfa; }
+    .sub-modal-input::placeholder { color: rgba(255,255,255,0.3); }
+    .sub-modal-actions { display: flex; gap: 10px; }
+    .btn-sub-confirm {
+      flex: 1; background: #a78bfa; border: none; color: white;
+      font-weight: 700; padding: 11px; border-radius: 25px;
+      font-size: 0.9rem; cursor: pointer; transition: all 0.2s;
+    }
+    .btn-sub-confirm:hover { background: #7c3aed; }
+    .btn-sub-cancel {
+      flex: 1; background: none; border: 1px solid rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.5); font-weight: 600; padding: 11px;
+      border-radius: 25px; font-size: 0.9rem; cursor: pointer;
+    }
+
     /* Start Workout banner */
     .start-workout-banner {
       text-align: center; padding: 18px 20px; margin-bottom: 10px;
@@ -613,6 +683,20 @@
     </div>
   </div>
 
+  <!-- SUBSTITUTE MODAL -->
+  <div id="subModalOverlay" class="sub-modal-overlay" style="display:none;" onclick="closeSubModal(event)">
+    <div class="sub-modal" onclick="event.stopPropagation()">
+      <h3><i class="fa-solid fa-shuffle" style="color:#a78bfa;margin-right:8px;"></i>Substitute Exercise</h3>
+      <div class="sub-original" id="subOriginalLabel"></div>
+      <div class="sub-chips" id="subChips"></div>
+      <input class="sub-modal-input" id="subCustomInput" placeholder="Or type a custom exercise name…" oninput="onSubInputChange()" />
+      <div class="sub-modal-actions">
+        <button class="btn-sub-cancel" onclick="closeSubModal()">Cancel</button>
+        <button class="btn-sub-confirm" id="btnSubConfirm" onclick="confirmSub()">Confirm</button>
+      </div>
+    </div>
+  </div>
+
   <!-- HISTORY VIEW -->
   <div id="historyView" style="display:none;">
     <div id="historyList"></div>
@@ -661,6 +745,7 @@
   let timerSeconds   = 0;
   let timerRunning   = false;
   let skipped        = new Set();
+  let substitutions  = new Map();   // localIndex → substituted exercise name
   let workoutStarted = false;
   let prevWeights    = new Map();
   let personalBests  = new Map();
@@ -891,6 +976,7 @@
     completed     = new Set();
     exerciseNotes = {};
     skipped       = new Set();
+    substitutions = new Map();
     workoutStarted = false;
     todayLogId    = null;
 
@@ -920,6 +1006,7 @@
       workoutStatus  = data.status || 'in_progress';
       skipReason     = data.skippedReason || '';
       skipped        = new Set((data.skippedExercises || []).map(String));
+      substitutions  = new Map(Object.entries(data.substitutions || {}).map(([k, v]) => [parseInt(k), v]));
       workoutStarted = workoutStatus === 'completed' || workoutStatus === 'skipped'
                        || completed.size > 0 || skipped.size > 0 || !!data.startedAt;
     } else {
@@ -929,6 +1016,7 @@
       workoutStatus  = 'in_progress';
       skipReason     = '';
       skipped        = new Set();
+      substitutions  = new Map();
       workoutStarted = false;
     }
   }
@@ -1159,9 +1247,10 @@
       const info = document.createElement('div');
       info.className = 'exercise-info';
 
+      const subName = substitutions.get(li);
       const nameEl = document.createElement('div');
       nameEl.className = 'exercise-name';
-      nameEl.textContent = ex.name;
+      nameEl.textContent = subName || ex.name;
 
       const details = document.createElement('div');
       details.className = 'exercise-details';
@@ -1181,6 +1270,13 @@
         prevBadge.className = 'prev-weight';
         prevBadge.innerHTML = `<i class="fa-solid fa-clock-rotate-left" style="font-size:0.65rem;"></i> Wk ${currentWeek - 1}: ${esc(prevW)}`;
         info.appendChild(prevBadge);
+      }
+
+      if (subName) {
+        const subBadge = document.createElement('div');
+        subBadge.className = 'sub-badge';
+        subBadge.innerHTML = `<i class="fa-solid fa-shuffle" style="font-size:0.6rem;"></i> sub for: ${esc(ex.name)}`;
+        info.appendChild(subBadge);
       }
 
       if (ex.notes) {
@@ -1240,6 +1336,15 @@
           : '<i class="fa-solid fa-forward-step"></i> Skip';
         skipBtn.addEventListener('click', (e) => { e.stopPropagation(); skipExercise(li); });
         rightBtns.appendChild(skipBtn);
+
+        const subBtn = document.createElement('button');
+        subBtn.className = 'btn-ex-sub' + (subName ? ' is-subbed' : '');
+        subBtn.id = 'sub-btn-' + li;
+        subBtn.innerHTML = subName
+          ? '<i class="fa-solid fa-rotate-left"></i> Undo Sub'
+          : '<i class="fa-solid fa-shuffle"></i> Sub';
+        subBtn.addEventListener('click', (e) => { e.stopPropagation(); openSubModal(li, ex); });
+        rightBtns.appendChild(subBtn);
       }
 
       topRow.append(checkbox, info, rightBtns);
@@ -1452,6 +1557,7 @@
         date:               dateForWeekDay(currentWeek, currentDay),
         completedExercises: Array.from(completed).filter(key => validKeys.has(key)),
         skippedExercises:   Array.from(skipped).filter(key => validKeys.has(key)),
+        substitutions:      Object.fromEntries(substitutions),
         exerciseNames:      dayExercises.map(ex => ex.name),
         exerciseIndexes:    dayExercises.map(ex => ex.globalIndex),
         exerciseNotes:      exerciseNotes,
@@ -1630,6 +1736,7 @@
       startedAt:      firebase.firestore.FieldValue.serverTimestamp(),
       completedExercises: Array.from(completed),
       skippedExercises:   Array.from(skipped),
+      substitutions:      Object.fromEntries(substitutions),
       exerciseNames:  dayExercises.map(ex => ex.name),
       totalExercises: dayExercises.length,
       updatedAt:      firebase.firestore.FieldValue.serverTimestamp()
@@ -1678,6 +1785,74 @@
     }
     updateProgress();
     saveProgress();
+  }
+
+  // ── Substitute exercise ──
+  let _subTargetIdx = null;
+  let _subSelectedChip = null;
+
+  function openSubModal(localIndex, ex) {
+    // If already subbed, undo it
+    if (substitutions.has(localIndex)) {
+      substitutions.delete(localIndex);
+      saveProgress();
+      renderExercises();
+      return;
+    }
+    _subTargetIdx    = localIndex;
+    _subSelectedChip = null;
+
+    document.getElementById('subOriginalLabel').textContent = 'Replacing: ' + ex.name;
+    document.getElementById('subCustomInput').value = '';
+    document.getElementById('btnSubConfirm').disabled = true;
+
+    const chips = document.getElementById('subChips');
+    chips.innerHTML = '';
+    const subs = ex.substitutes || [];
+    if (subs.length) {
+      subs.forEach(name => {
+        const chip = document.createElement('button');
+        chip.className = 'sub-chip';
+        chip.textContent = name;
+        chip.addEventListener('click', () => {
+          chips.querySelectorAll('.sub-chip').forEach(c => c.classList.remove('selected'));
+          chip.classList.add('selected');
+          _subSelectedChip = name;
+          document.getElementById('subCustomInput').value = '';
+          document.getElementById('btnSubConfirm').disabled = false;
+        });
+        chips.appendChild(chip);
+      });
+    } else {
+      chips.innerHTML = '<span style="font-size:0.78rem;color:rgba(255,255,255,0.3);">No trainer-defined substitutes — type one below.</span>';
+    }
+
+    document.getElementById('subModalOverlay').style.display = 'flex';
+    setTimeout(() => document.getElementById('subCustomInput').focus(), 100);
+  }
+
+  function onSubInputChange() {
+    _subSelectedChip = null;
+    document.getElementById('subChips').querySelectorAll('.sub-chip').forEach(c => c.classList.remove('selected'));
+    const val = document.getElementById('subCustomInput').value.trim();
+    document.getElementById('btnSubConfirm').disabled = !val;
+  }
+
+  function confirmSub() {
+    const custom = document.getElementById('subCustomInput').value.trim();
+    const name   = custom || _subSelectedChip;
+    if (!name || _subTargetIdx === null) return;
+    substitutions.set(_subTargetIdx, name);
+    closeSubModal();
+    saveProgress();
+    renderExercises();
+  }
+
+  function closeSubModal(e) {
+    if (e && e.target !== document.getElementById('subModalOverlay')) return;
+    document.getElementById('subModalOverlay').style.display = 'none';
+    _subTargetIdx    = null;
+    _subSelectedChip = null;
   }
 
   // ── Week/day persistence ──
