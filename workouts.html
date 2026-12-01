@@ -358,6 +358,71 @@
       z-index: 9999; font-size: 1.1rem; color: rgba(255,255,255,0.5); gap: 12px;
     }
 
+    /* ── Program view ── */
+    .program-view-week {
+      background: rgba(17,64,132,0.6); border: 1px solid rgba(53,102,171,0.2);
+      border-radius: 12px; margin-bottom: 10px; overflow: hidden;
+    }
+    .program-view-week-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; cursor: pointer; user-select: none;
+      transition: background 0.15s;
+    }
+    .program-view-week-header:hover { background: rgba(53,102,171,0.12); }
+    .program-view-week-title {
+      font-size: 0.9rem; font-weight: 800; color: rgba(255,255,255,0.85);
+    }
+    .program-view-week-meta {
+      font-size: 0.72rem; color: rgba(255,255,255,0.35); margin-top: 2px;
+    }
+    .program-view-chevron {
+      color: rgba(255,255,255,0.3); transition: transform 0.2s; font-size: 0.8rem;
+    }
+    .program-view-week.open .program-view-chevron { transform: rotate(180deg); }
+    .program-view-days { display: none; padding: 0 12px 12px; }
+    .program-view-week.open .program-view-days { display: block; }
+    .program-view-day {
+      background: rgba(28,28,28,0.5); border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 8px; margin-bottom: 8px; overflow: hidden;
+    }
+    .program-view-day-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 14px; cursor: pointer; user-select: none;
+      transition: background 0.15s;
+    }
+    .program-view-day-header:hover { background: rgba(53,102,171,0.08); }
+    .program-view-day-title {
+      font-size: 0.82rem; font-weight: 700; color: rgba(255,255,255,0.7);
+    }
+    .program-view-day-count {
+      font-size: 0.72rem; color: rgba(255,255,255,0.3);
+    }
+    .program-view-exercises { display: none; padding: 0 14px 10px; }
+    .program-view-day.open .program-view-exercises { display: block; }
+    .program-view-ex {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .program-view-ex:last-child { border-bottom: none; }
+    .program-view-ex-num {
+      width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+      background: rgba(53,102,171,0.15); border: 1px solid rgba(53,102,171,0.25);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.65rem; font-weight: 700; color: rgba(255,255,255,0.4);
+      margin-top: 1px;
+    }
+    .program-view-ex-name {
+      font-size: 0.85rem; font-weight: 600; color: rgba(255,255,255,0.8);
+      margin-bottom: 3px;
+    }
+    .program-view-ex-details {
+      display: flex; flex-wrap: wrap; gap: 8px;
+    }
+    .program-view-ex-details span {
+      font-size: 0.75rem; color: rgba(255,255,255,0.4);
+      display: inline-flex; align-items: center; gap: 3px;
+    }
+
     @media (max-width: 768px) {
       .top-nav { padding: 4px 10px; }
       .nav-brand img { height: 40px !important; }
@@ -398,6 +463,9 @@
   <div class="main-tabs">
     <button class="main-tab active" id="tabToday" onclick="setMainTab('today')">
       <i class="fa-solid fa-calendar-day me-1"></i> Today's Workout
+    </button>
+    <button class="main-tab" id="tabProgram" onclick="setMainTab('program')">
+      <i class="fa-solid fa-clipboard-list me-1"></i> View Program
     </button>
     <button class="main-tab" id="tabHistory" onclick="setMainTab('history')">
       <i class="fa-solid fa-clock-rotate-left me-1"></i> History
@@ -473,9 +541,14 @@
 
       <div id="startWorkoutBanner" class="start-workout-banner" style="display:none;">
         <div style="color:rgba(255,255,255,0.5);font-size:0.88rem;">Review your workout below, then start when you're ready.</div>
-        <button class="btn-start-workout" onclick="startWorkout()">
-          <i class="fa-solid fa-play"></i> Start Workout
-        </button>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
+          <button class="btn-start-workout" onclick="startWorkout()">
+            <i class="fa-solid fa-play"></i> Start Workout
+          </button>
+          <button onclick="skipWorkout()" style="background:none;border:1px solid rgba(239,68,68,0.35);color:rgba(239,68,68,0.7);font-weight:700;padding:12px 24px;border-radius:25px;font-size:0.9rem;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all 0.2s;" onmouseover="this.style.borderColor='#ef4444';this.style.color='#ef4444'" onmouseout="this.style.borderColor='rgba(239,68,68,0.35)';this.style.color='rgba(239,68,68,0.7)'">
+            <i class="fa-solid fa-forward"></i> Skip Day
+          </button>
+        </div>
       </div>
 
       <div class="timer-tools" id="timerBlock">
@@ -520,6 +593,15 @@
       <button class="btn-log" id="btnConfirmLog" onclick="confirmLog()" disabled style="width:100%;margin:0;opacity:0.4;">
         <i class="fa-solid fa-circle-check"></i> Log Workout
       </button>
+    </div>
+  </div>
+
+  <!-- PROGRAM VIEW -->
+  <div id="programView" style="display:none;">
+    <div id="programViewContent"></div>
+    <div id="programViewEmpty" class="empty-state" style="display:none;">
+      <i class="fa-solid fa-clipboard-list"></i>
+      <p>No program loaded yet.</p>
     </div>
   </div>
 
@@ -615,10 +697,105 @@
   // ── Main tab switch ──
   function setMainTab(tab) {
     document.getElementById('tabToday').classList.toggle('active', tab === 'today');
+    document.getElementById('tabProgram').classList.toggle('active', tab === 'program');
     document.getElementById('tabHistory').classList.toggle('active', tab === 'history');
-    document.getElementById('todayView').style.display   = tab === 'today'   ? 'block' : 'none';
-    document.getElementById('historyView').style.display = tab === 'history' ? 'block' : 'none';
+    document.getElementById('todayView').style.display    = tab === 'today'   ? 'block' : 'none';
+    document.getElementById('programView').style.display  = tab === 'program' ? 'block' : 'none';
+    document.getElementById('historyView').style.display  = tab === 'history' ? 'block' : 'none';
     if (tab === 'history') loadHistory();
+    if (tab === 'program') renderProgramView();
+  }
+
+  // ── Full program read-only view ──
+  function renderProgramView() {
+    const content = document.getElementById('programViewContent');
+    const empty   = document.getElementById('programViewEmpty');
+
+    if (!programData) {
+      content.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+
+    const totalWeeks = getTotalWeeks();
+    const days       = Array.isArray(programData.days) ? programData.days : [];
+    const numDays    = parseInt(programData.daysPerWeek, 10) || 1;
+
+    let html = `<div style="font-size:0.78rem;color:rgba(255,255,255,0.35);margin-bottom:14px;">
+      <i class="fa-solid fa-eye me-1"></i> Read-only view — tap a week or day to expand it.
+    </div>`;
+
+    for (let w = 1; w <= totalWeeks; w++) {
+      const isCurrentWeek = w === todayWeek;
+      const weekLabel = isCurrentWeek ? `Week ${w} <span style="font-size:0.68rem;font-weight:600;background:rgba(131,183,222,0.15);border:1px solid rgba(131,183,222,0.3);color:#83B7DE;padding:1px 7px;border-radius:10px;margin-left:6px;">Current</span>` : `Week ${w}`;
+
+      let daysHtml = '';
+      for (let d = 1; d <= numDays; d++) {
+        const dayData  = days[d - 1] || null;
+        const exercises = dayData ? (dayData.exercises || []) : (programData.exercises || []);
+        const isToday  = w === todayWeek && d === todayDay;
+
+        const exRows = exercises.map((ex, i) => {
+          const weekTarget = resolveWeekTargetWeight(ex, w);
+          const metricVal  = ex.value || ex.reps || '';
+          const metricUnit = ex.type === 'Timed' ? 'sec' : ex.type === 'Cals' ? 'cals' : 'reps';
+          const metricIcon = ex.type === 'Timed' ? 'fa-stopwatch' : ex.type === 'Cals' ? 'fa-fire' : 'fa-repeat';
+          let pills = '';
+          if (ex.sets)              pills += `<span><i class="fa-solid fa-layer-group"></i> ${esc(ex.sets)} sets</span>`;
+          if (metricVal)            pills += `<span><i class="fa-solid ${metricIcon}"></i> ${esc(metricVal)} ${metricUnit}</span>`;
+          if (weekTarget||ex.weight)pills += `<span><i class="fa-solid fa-dumbbell"></i> ${esc(weekTarget ? weekTarget + ' lb' : ex.weight)}</span>`;
+          if (ex.rest)              pills += `<span><i class="fa-regular fa-clock"></i> ${esc(ex.rest)}s rest</span>`;
+          return `
+            <div class="program-view-ex">
+              <div class="program-view-ex-num">${i + 1}</div>
+              <div style="flex:1;">
+                <div class="program-view-ex-name">${esc(ex.name || '—')}</div>
+                <div class="program-view-ex-details">${pills}</div>
+                ${ex.notes ? `<div style="font-size:0.74rem;color:rgba(255,255,255,0.3);margin-top:3px;font-style:italic;"><i class="fa-solid fa-whistle" style="font-size:0.65rem;margin-right:3px;"></i>${esc(ex.notes)}</div>` : ''}
+              </div>
+            </div>`;
+        }).join('');
+
+        daysHtml += `
+          <div class="program-view-day${isToday ? ' open' : ''}" id="pv-day-${w}-${d}">
+            <div class="program-view-day-header" onclick="togglePVDay(${w},${d})">
+              <div>
+                <div class="program-view-day-title">
+                  Day ${d}${isToday ? ' <span style="font-size:0.68rem;font-weight:600;background:rgba(131,183,222,0.15);border:1px solid rgba(131,183,222,0.3);color:#83B7DE;padding:1px 7px;border-radius:10px;margin-left:4px;">Today</span>' : ''}
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span class="program-view-day-count">${exercises.length} exercise${exercises.length !== 1 ? 's' : ''}</span>
+                <i class="fa-solid fa-chevron-down program-view-chevron"></i>
+              </div>
+            </div>
+            <div class="program-view-exercises">${exRows || '<p style="color:rgba(255,255,255,0.25);font-size:0.82rem;padding:4px 0;">No exercises scheduled.</p>'}</div>
+          </div>`;
+      }
+
+      html += `
+        <div class="program-view-week${isCurrentWeek ? ' open' : ''}" id="pv-week-${w}">
+          <div class="program-view-week-header" onclick="togglePVWeek(${w})">
+            <div>
+              <div class="program-view-week-title">${weekLabel}</div>
+              <div class="program-view-week-meta">${numDays} day${numDays !== 1 ? 's' : ''}</div>
+            </div>
+            <i class="fa-solid fa-chevron-down program-view-chevron"></i>
+          </div>
+          <div class="program-view-days">${daysHtml}</div>
+        </div>`;
+    }
+
+    content.innerHTML = html;
+  }
+
+  function togglePVWeek(w) {
+    document.getElementById(`pv-week-${w}`).classList.toggle('open');
+  }
+
+  function togglePVDay(w, d) {
+    document.getElementById(`pv-day-${w}-${d}`).classList.toggle('open');
   }
 
   // ── Load program(s) ──
