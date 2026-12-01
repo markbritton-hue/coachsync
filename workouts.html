@@ -176,7 +176,7 @@
     /* Personal best badge */
     .pb-badge {
       display: inline-flex; align-items: center; gap: 4px;
-      font-size: 0.72rem; color: rgba(251,191,36,0.9);
+      font-size: 0.72rem; color: rgba(251,191,36,0.9) !important;
       background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.3);
       border-radius: 10px; padding: 2px 8px; font-weight: 700; white-space: nowrap;
     }
@@ -1259,6 +1259,8 @@
       const weekTarget = resolveWeekTargetWeight(ex, currentWeek);
       if (weekTarget || ex.weight) details.innerHTML += `<span><i class="fa-solid fa-weight-hanging"></i> ${esc(weekTarget ? weekTarget + ' lb target' : ex.weight)}</span>`;
       if (ex.rest)     details.innerHTML += `<span><i class="fa-regular fa-clock"></i> ${esc(ex.rest)}s rest</span>`;
+      const pb = personalBests.get(ex.name);
+      if (pb)          details.innerHTML += `<span class="pb-badge"><i class="fa-solid fa-trophy" style="font-size:0.65rem;"></i> PB: ${esc(pb)} lb</span>`;
 
       info.appendChild(nameEl);
       info.appendChild(details);
@@ -1300,14 +1302,7 @@
       const rightBtns = document.createElement('div');
       rightBtns.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;';
 
-      // Personal best badge — top of right column
-      const pb = personalBests.get(ex.name);
-      if (pb) {
-        const pbBadge = document.createElement('div');
-        pbBadge.className = 'pb-badge';
-        pbBadge.innerHTML = `<i class="fa-solid fa-trophy" style="font-size:0.65rem;"></i> PB: ${esc(pb)} lb`;
-        rightBtns.appendChild(pbBadge);
-      }
+
 
       if (ex.videoUrl) {
         const vidBtn = document.createElement('a');
