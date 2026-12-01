@@ -173,6 +173,14 @@
       border-radius: 10px; padding: 1px 7px; margin-top: 4px;
     }
 
+    /* Personal best badge */
+    .pb-badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 0.72rem; color: rgba(251,191,36,0.85);
+      background: rgba(251,191,36,0.07); border: 1px solid rgba(251,191,36,0.25);
+      border-radius: 10px; padding: 1px 7px; margin-top: 4px; font-weight: 700;
+    }
+
     /* Start Workout banner */
     .start-workout-banner {
       text-align: center; padding: 18px 20px; margin-bottom: 10px;
@@ -655,6 +663,7 @@
   let skipped        = new Set();
   let workoutStarted = false;
   let prevWeights    = new Map();
+  let personalBests  = new Map();
   const todayKey     = new Date().toISOString().split('T')[0];
 
   // Compute week + day from programStartDate and daysPerWeek
@@ -886,7 +895,7 @@
     todayLogId    = null;
 
     await loadDayLog();
-    await loadPrevWeights();
+    await Promise.all([loadPrevWeights(), loadPersonalBests()]);
     renderProgram();
     document.getElementById('programContent').style.display = 'block';
   }
@@ -1172,6 +1181,15 @@
         prevBadge.className = 'prev-weight';
         prevBadge.innerHTML = `<i class="fa-solid fa-clock-rotate-left" style="font-size:0.65rem;"></i> Wk ${currentWeek - 1}: ${esc(prevW)}`;
         info.appendChild(prevBadge);
+      }
+
+      // Personal best badge
+      const pb = personalBests.get(ex.name);
+      if (pb) {
+        const pbBadge = document.createElement('div');
+        pbBadge.className = 'pb-badge';
+        pbBadge.innerHTML = `<i class="fa-solid fa-trophy" style="font-size:0.65rem;"></i> PB: ${esc(pb)} lb`;
+        info.appendChild(pbBadge);
       }
 
       if (ex.notes) {
@@ -1709,6 +1727,32 @@
       });
     } catch(e) {
       console.error('Error loading prev weights:', e);
+    }
+  }
+
+  // ── Load all-time personal bests ──
+  async function loadPersonalBests() {
+    personalBests = new Map();
+    if (!currentUser) return;
+    try {
+      const snap = await db.collection('exerciseLogs')
+        .where('athleteId', '==', currentUser.uid)
+        .get();
+      snap.docs.forEach(d => {
+        const data = d.data();
+        const name = data.exerciseName;
+        if (!name) return;
+        (data.sets || []).forEach(s => {
+          const w = parseFloat(s.weight);
+          if (!isNaN(w) && w > 0) {
+            if (!personalBests.has(name) || w > personalBests.get(name)) {
+              personalBests.set(name, w);
+            }
+          }
+        });
+      });
+    } catch(e) {
+      console.error('Error loading personal bests:', e);
     }
   }
 
