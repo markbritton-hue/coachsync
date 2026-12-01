@@ -24,8 +24,8 @@ service cloud.firestore {
     }
 
     match /workoutLogs/{logId} {
+      allow read: if request.auth != null && request.auth.uid == resource.data.athleteId;
       allow read: if request.auth != null && (
-        request.auth.uid == resource.data.athleteId ||
         get(/databases/$(database)/documents/users/$(resource.data.athleteId)).data.trainerId == request.auth.uid ||
         isTrainer()
       );
