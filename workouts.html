@@ -1908,12 +1908,11 @@
   // ── Load all-time personal bests ──
   async function loadPersonalBests() {
     personalBests = new Map();
-    if (!currentUser) { console.warn('PB: no currentUser'); return; }
+    if (!currentUser) return;
     try {
       const snap = await db.collection('exerciseLogs')
         .where('athleteId', '==', currentUser.uid)
         .get();
-      console.log('PB: found', snap.docs.length, 'exerciseLogs');
       snap.docs.forEach(d => {
         const data = d.data();
         const name = data.exerciseName;
@@ -1927,7 +1926,6 @@
           }
         });
       });
-      console.log('PB map:', Object.fromEntries(personalBests));
     } catch(e) {
       console.error('PB error:', e);
     }
