@@ -175,10 +175,10 @@
 
     /* Personal best badge */
     .pb-badge {
-      display: inline-flex; align-items: center; gap: 3px;
-      font-size: 0.72rem; color: rgba(251,191,36,0.85);
-      background: rgba(251,191,36,0.07); border: 1px solid rgba(251,191,36,0.25);
-      border-radius: 10px; padding: 1px 7px; margin-top: 4px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 0.72rem; color: rgba(251,191,36,0.9);
+      background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.3);
+      border-radius: 10px; padding: 2px 8px; font-weight: 700; white-space: nowrap;
     }
 
     /* Start Workout banner */
@@ -1183,15 +1183,6 @@
         info.appendChild(prevBadge);
       }
 
-      // Personal best badge
-      const pb = personalBests.get(ex.name);
-      if (pb) {
-        const pbBadge = document.createElement('div');
-        pbBadge.className = 'pb-badge';
-        pbBadge.innerHTML = `<i class="fa-solid fa-trophy" style="font-size:0.65rem;"></i> PB: ${esc(pb)} lb`;
-        info.appendChild(pbBadge);
-      }
-
       if (ex.notes) {
         const trainerNote = document.createElement('div');
         trainerNote.className = 'trainer-note';
@@ -1212,6 +1203,15 @@
       // Right-side buttons
       const rightBtns = document.createElement('div');
       rightBtns.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;';
+
+      // Personal best badge — top of right column
+      const pb = personalBests.get(ex.name);
+      if (pb) {
+        const pbBadge = document.createElement('div');
+        pbBadge.className = 'pb-badge';
+        pbBadge.innerHTML = `<i class="fa-solid fa-trophy" style="font-size:0.65rem;"></i> PB: ${esc(pb)} lb`;
+        rightBtns.appendChild(pbBadge);
+      }
 
       if (ex.videoUrl) {
         const vidBtn = document.createElement('a');
