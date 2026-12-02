@@ -1,4 +1,4 @@
-name: Deploy to IONOS FTP
+name: Deploy to IONOS SFTP
 
 on:
   push:
@@ -12,20 +12,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Deploy via FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+      - name: Deploy via SFTP
+        uses: wlixcc/SFTP-Deploy-Action@v1.2.4
         with:
           server: ${{ secrets.FTP_HOST }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ secrets.FTP_REMOTE_PATH }}
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/node_modules/**
+          remote_path: ${{ secrets.FTP_REMOTE_PATH }}
+          sftp_only: true
+          args: >
+            -o StrictHostKeyChecking=no
+          local_path: ./*
+          delete_remote_files: false
+          exclude: >
+            .git
+            .github
+            .claude
+            memory
             firestore.rules
             firebase-config.example.js
+            firebase-config.js
             admin-cleanup.html
             README.md
-            memory/**
-            .claude/**
