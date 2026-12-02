@@ -1,6 +1,6 @@
-const functions = require('firebase-functions');
-const admin     = require('firebase-admin');
-const stripe    = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
+const admin  = require('firebase-admin');
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -14,21 +14,18 @@ const PRICE_IDS = {
 const APP_URL = process.env.APP_URL;
 
 // ── Create Stripe checkout session ──
-exports.createCheckoutSession = functions.https.onCall(async (data, context) => {
-  if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Must be signed in.');
+exports.createCheckoutSession = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Must be signed in.');
 
-  const { plan } = data; // 'athlete_monthly' | 'athlete_yearly' | 'trainer_lifetime'
-  const uid   = context.auth.uid;
-  const email = context.auth.token.email;
+  const { plan } = request.data;
+  const uid   = request.auth.uid;
+  const email = request.auth.token.email;
 
-  if (!PRICE_IDS[plan]) {
-    throw new functions.https.HttpsError('invalid-argument', 'Invalid plan.');
-  }
+  if (!PRICE_IDS[plan]) throw new HttpsError('invalid-argument', 'Invalid plan.');
 
   const isOneTime = plan === 'trainer_lifetime';
 
-  // Reuse existing Stripe customer if available
-  const userDoc = await db.collection('users').doc(uid).get();
+  const userDoc  = await db.collection('users').doc(uid).get();
   const userData = userDoc.data() || {};
   let customerId = userData.stripeCustomerId;
 
@@ -53,15 +50,15 @@ exports.createCheckoutSession = functions.https.onCall(async (data, context) => 
 });
 
 // ── Create Stripe customer portal session ──
-exports.createPortalSession = functions.https.onCall(async (data, context) => {
-  if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Must be signed in.');
+exports.createPortalSession = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Must be signed in.');
 
-  const userDoc = await db.collection('users').doc(context.auth.uid).get();
+  const userDoc    = await db.collection('users').doc(request.auth.uid).get();
   const customerId = userDoc.data()?.stripeCustomerId;
-  if (!customerId) throw new functions.https.HttpsError('not-found', 'No billing account found.');
+  if (!customerId) throw new HttpsError('not-found', 'No billing account found.');
 
   const session = await stripe.billingPortal.sessions.create({
-    customer: customerId,
+    customer:   customerId,
     return_url: `${APP_URL}/settings.html`,
   });
 
@@ -69,9 +66,9 @@ exports.createPortalSession = functions.https.onCall(async (data, context) => {
 });
 
 // ── Stripe webhook ──
-exports.stripeWebhook = functions.https.onRequest(async (req, res) => {
-  const sig     = req.headers['stripe-signature'];
-  const secret  = process.env.STRIPE_WEBHOOK_SECRET;
+exports.stripeWebhook = onRequest({ rawBody: true }, async (req, res) => {
+  const sig    = req.headers['stripe-signature'];
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
   let event;
 
   try {
@@ -81,9 +78,9 @@ exports.stripeWebhook = functions.https.onRequest(async (req, res) => {
     return res.status(400).send(`Webhook Error: ${err.message}`);
   }
 
-  const session      = event.data.object;
-  const firebaseUID  = session.metadata?.firebaseUID;
-  const plan         = session.metadata?.plan;
+  const obj         = event.data.object;
+  const firebaseUID = obj.metadata?.firebaseUID;
+  const plan        = obj.metadata?.plan;
 
   switch (event.type) {
     case 'checkout.session.completed': {
@@ -92,19 +89,15 @@ exports.stripeWebhook = functions.https.onRequest(async (req, res) => {
       await db.collection('users').doc(firebaseUID).update({
         subscriptionStatus: isLifetime ? 'lifetime' : 'active',
         subscriptionPlan:   plan,
-        subscriptionEnd:    isLifetime ? null : null, // set on invoice.paid
-        stripeCustomerId:   session.customer,
+        stripeCustomerId:   obj.customer,
       });
       break;
     }
-
     case 'invoice.paid': {
-      // Extend subscription end date
-      const customerId = session.customer;
       const snap = await db.collection('users')
-        .where('stripeCustomerId', '==', customerId).limit(1).get();
+        .where('stripeCustomerId', '==', obj.customer).limit(1).get();
       if (!snap.empty) {
-        const periodEnd = new Date(session.lines?.data?.[0]?.period?.end * 1000);
+        const periodEnd = new Date((obj.lines?.data?.[0]?.period?.end || 0) * 1000);
         await snap.docs[0].ref.update({
           subscriptionStatus: 'active',
           subscriptionEnd:    periodEnd.toISOString(),
@@ -112,27 +105,19 @@ exports.stripeWebhook = functions.https.onRequest(async (req, res) => {
       }
       break;
     }
-
     case 'invoice.payment_failed': {
-      const customerId = session.customer;
       const snap = await db.collection('users')
-        .where('stripeCustomerId', '==', customerId).limit(1).get();
-      if (!snap.empty) {
-        await snap.docs[0].ref.update({ subscriptionStatus: 'past_due' });
-      }
+        .where('stripeCustomerId', '==', obj.customer).limit(1).get();
+      if (!snap.empty) await snap.docs[0].ref.update({ subscriptionStatus: 'past_due' });
       break;
     }
-
     case 'customer.subscription.deleted': {
-      const customerId = session.customer;
       const snap = await db.collection('users')
-        .where('stripeCustomerId', '==', customerId).limit(1).get();
-      if (!snap.empty) {
-        await snap.docs[0].ref.update({
-          subscriptionStatus: 'inactive',
-          subscriptionEnd:    null,
-        });
-      }
+        .where('stripeCustomerId', '==', obj.customer).limit(1).get();
+      if (!snap.empty) await snap.docs[0].ref.update({
+        subscriptionStatus: 'inactive',
+        subscriptionEnd:    null,
+      });
       break;
     }
   }
