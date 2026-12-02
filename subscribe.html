@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="CoachSyncLogo.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Subscribe — CoachSync</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    body {
+      background: linear-gradient(135deg, #0f1b2d 0%, #1C1C1C 100%);
+      min-height: 100vh;
+      color: rgba(255,255,255,0.9);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .page-header {
+      text-align: center;
+      padding: 50px 20px 30px;
+    }
+    .page-header img { height: 70px; margin-bottom: 16px; }
+    .page-header h1 {
+      font-size: 2rem; font-weight: 800;
+      background: linear-gradient(135deg, #3566AB, #83B7DE);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .page-header p { color: rgba(255,255,255,0.5); font-size: 1rem; }
+
+    .plan-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 20px 60px;
+    }
+    .plan-card {
+      background: linear-gradient(135deg, #114084 0%, #1C2A3A 100%);
+      border: 1px solid rgba(53,102,171,0.3);
+      border-radius: 20px;
+      padding: 32px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .plan-card:hover { transform: translateY(-4px); border-color: rgba(53,102,171,0.6); }
+    .plan-card.popular {
+      border-color: #3566AB;
+      box-shadow: 0 0 30px rgba(53,102,171,0.25);
+    }
+    .plan-badge {
+      display: inline-block;
+      background: #3566AB; color: white;
+      font-size: 0.72rem; font-weight: 700;
+      padding: 3px 10px; border-radius: 20px;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      width: fit-content;
+    }
+    .plan-name { font-size: 1.1rem; font-weight: 800; color: white; }
+    .plan-price {
+      font-size: 2.4rem; font-weight: 800; color: white; line-height: 1;
+    }
+    .plan-price span { font-size: 1rem; font-weight: 400; color: rgba(255,255,255,0.4); }
+    .plan-desc { font-size: 0.88rem; color: rgba(255,255,255,0.5); }
+    .plan-features { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    .plan-features li { font-size: 0.88rem; color: rgba(255,255,255,0.7); display: flex; align-items: center; gap: 8px; }
+    .plan-features li i { color: #3566AB; font-size: 0.8rem; width: 14px; }
+    .btn-subscribe {
+      background: #3566AB; border: none; color: white;
+      font-weight: 700; padding: 13px; border-radius: 25px;
+      font-size: 0.95rem; cursor: pointer; transition: all 0.2s;
+      margin-top: auto;
+    }
+    .btn-subscribe:hover { background: #114084; transform: translateY(-1px); }
+    .btn-subscribe:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .btn-subscribe.trainer { background: linear-gradient(135deg, #7c3aed, #a78bfa); }
+    .btn-subscribe.trainer:hover { background: linear-gradient(135deg, #6d28d9, #7c3aed); }
+    .savings-tag {
+      font-size: 0.75rem; color: #22c55e; font-weight: 700;
+      background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3);
+      border-radius: 10px; padding: 2px 8px; width: fit-content;
+    }
+    .error-msg {
+      color: #ef4444; font-size: 0.85rem; text-align: center;
+      background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2);
+      border-radius: 8px; padding: 10px; display: none;
+      max-width: 900px; margin: 0 auto 20px;
+    }
+    .sign-out-link {
+      text-align: center; color: rgba(255,255,255,0.3);
+      font-size: 0.85rem; padding-bottom: 30px;
+    }
+    .sign-out-link a { color: rgba(255,255,255,0.4); text-decoration: none; }
+    .sign-out-link a:hover { color: #83B7DE; }
+  </style>
+</head>
+<body>
+
+<div class="page-header">
+  <img src="CoachSyncLogo.png" alt="CoachSync" />
+  <h1>Choose Your Plan</h1>
+  <p>Get full access to CoachSync. Cancel anytime.</p>
+</div>
+
+<div class="error-msg" id="errorMsg"></div>
+
+<div class="plan-grid">
+
+  <!-- Athlete Monthly -->
+  <div class="plan-card" id="cardMonthly">
+    <div class="plan-name">Athlete</div>
+    <div class="plan-price">$10 <span>/ month</span></div>
+    <div class="plan-desc">Full access to your workouts, programs, and progress tracking.</div>
+    <ul class="plan-features">
+      <li><i class="fa-solid fa-check"></i> View & log workouts</li>
+      <li><i class="fa-solid fa-check"></i> Exercise substitutions</li>
+      <li><i class="fa-solid fa-check"></i> Personal best tracking</li>
+      <li><i class="fa-solid fa-check"></i> Message your trainer</li>
+      <li><i class="fa-solid fa-check"></i> Cancel anytime</li>
+    </ul>
+    <button class="btn-subscribe" onclick="subscribe('athlete_monthly')" id="btnMonthly">
+      <i class="fa-solid fa-bolt me-2"></i>Start Monthly
+    </button>
+  </div>
+
+  <!-- Athlete Yearly -->
+  <div class="plan-card popular" id="cardYearly">
+    <div class="plan-badge">Best Value</div>
+    <div class="plan-name">Athlete</div>
+    <div class="plan-price">$96 <span>/ year</span></div>
+    <div class="savings-tag"><i class="fa-solid fa-tag me-1"></i>Save $24 vs monthly</div>
+    <div class="plan-desc">Everything in monthly, billed once a year.</div>
+    <ul class="plan-features">
+      <li><i class="fa-solid fa-check"></i> View & log workouts</li>
+      <li><i class="fa-solid fa-check"></i> Exercise substitutions</li>
+      <li><i class="fa-solid fa-check"></i> Personal best tracking</li>
+      <li><i class="fa-solid fa-check"></i> Message your trainer</li>
+      <li><i class="fa-solid fa-check"></i> 2 months free</li>
+    </ul>
+    <button class="btn-subscribe" onclick="subscribe('athlete_yearly')" id="btnYearly">
+      <i class="fa-solid fa-star me-2"></i>Start Yearly
+    </button>
+  </div>
+
+  <!-- Trainer Lifetime -->
+  <div class="plan-card" id="cardTrainer" style="display:none;">
+    <div class="plan-badge" style="background:linear-gradient(135deg,#7c3aed,#a78bfa);">Trainer</div>
+    <div class="plan-name">Trainer</div>
+    <div class="plan-price">$120 <span>one-time</span></div>
+    <div class="plan-desc">Lifetime access. Manage unlimited athletes and programs.</div>
+    <ul class="plan-features">
+      <li><i class="fa-solid fa-check"></i> Build & assign programs</li>
+      <li><i class="fa-solid fa-check"></i> View athlete progress</li>
+      <li><i class="fa-solid fa-check"></i> Schedule sessions</li>
+      <li><i class="fa-solid fa-check"></i> Message athletes</li>
+      <li><i class="fa-solid fa-check"></i> Lifetime access</li>
+    </ul>
+    <button class="btn-subscribe trainer" onclick="subscribe('trainer_lifetime')" id="btnTrainer">
+      <i class="fa-solid fa-whistle me-2"></i>Get Lifetime Access
+    </button>
+  </div>
+
+</div>
+
+<div class="sign-out-link">
+  Wrong account? <a href="#" onclick="signOut()">Sign out</a>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+  firebase.initializeApp(window.CoachSyncFirebaseConfig);
+  const auth      = firebase.auth();
+  const db        = firebase.firestore();
+  const functions = firebase.app().functions('us-central1');
+
+  let currentUser = null;
+  let userRole    = 'athlete';
+
+  auth.onAuthStateChanged(async user => {
+    if (!user) { window.location.href = 'index.html'; return; }
+    currentUser = user;
+
+    const snap = await db.collection('users').doc(user.uid).get();
+    const data = snap.data() || {};
+    userRole = data.role || 'athlete';
+
+    // If already subscribed, redirect to dashboard
+    const status = data.subscriptionStatus;
+    if (status === 'active' || status === 'lifetime') {
+      window.location.href = userRole === 'trainer' ? 'trainer-dashboard.html' : 'athlete-dashboard.html';
+      return;
+    }
+
+    // Show correct plan cards based on role
+    if (userRole === 'trainer') {
+      document.getElementById('cardMonthly').style.display = 'none';
+      document.getElementById('cardYearly').style.display  = 'none';
+      document.getElementById('cardTrainer').style.display = 'block';
+    }
+
+    // Show cancelled message if redirected back
+    if (new URLSearchParams(location.search).get('cancelled')) {
+      showError('Payment cancelled. Choose a plan to continue.');
+    }
+  });
+
+  async function subscribe(plan) {
+    if (!currentUser) return;
+    const btn = document.getElementById(
+      plan === 'athlete_monthly' ? 'btnMonthly' :
+      plan === 'athlete_yearly'  ? 'btnYearly'  : 'btnTrainer'
+    );
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>Loading…';
+    document.getElementById('errorMsg').style.display = 'none';
+
+    try {
+      const fn     = functions.httpsCallable('createCheckoutSession');
+      const result = await fn({ plan });
+      window.location.href = result.data.url;
+    } catch (e) {
+      showError('Something went wrong. Please try again.');
+      btn.disabled = false;
+      btn.innerHTML = plan === 'trainer_lifetime'
+        ? '<i class="fa-solid fa-whistle me-2"></i>Get Lifetime Access'
+        : plan === 'athlete_yearly'
+          ? '<i class="fa-solid fa-star me-2"></i>Start Yearly'
+          : '<i class="fa-solid fa-bolt me-2"></i>Start Monthly';
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function signOut() {
+    auth.signOut().then(() => window.location.href = 'index.html');
+  }
+</script>
+<script src="theme.js"></script>
+</body>
+</html>
