@@ -173,9 +173,15 @@
 
   auth.onAuthStateChanged(async user => {
     if (user && !signingUp) {
-      const snap = await db.collection('users').doc(user.uid).get();
-      const role = snap.exists ? snap.data().role : 'athlete';
-      window.location.href = role === 'trainer' ? 'trainer-dashboard.html' : 'athlete-dashboard.html';
+      const snap   = await db.collection('users').doc(user.uid).get();
+      const data   = snap.exists ? snap.data() : {};
+      const role   = data.role || 'athlete';
+      const status = data.subscriptionStatus;
+      if (status === 'active' || status === 'lifetime') {
+        window.location.href = role === 'trainer' ? 'trainer-dashboard.html' : 'athlete-dashboard.html';
+      } else {
+        window.location.href = 'subscribe.html';
+      }
     }
   });
 
@@ -267,7 +273,7 @@
       }
 
       await db.collection('users').doc(cred.user.uid).set(userData);
-      window.location.href = selectedRole === 'trainer' ? 'trainer-dashboard.html' : 'athlete-dashboard.html';
+      window.location.href = 'subscribe.html';
     } catch (e) {
       signingUp = false;
       showError(friendlyError(e.code));
