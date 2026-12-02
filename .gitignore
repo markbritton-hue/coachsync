@@ -1,7 +1,9 @@
 .env.local
 .env
 .env.*.local
+functions/.env
 node_modules/
+functions/node_modules/
 serviceAccountKey.json
 *.service-account.json
 .claude/

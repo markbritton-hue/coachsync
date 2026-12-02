@@ -1,17 +1,17 @@
 const functions = require('firebase-functions');
 const admin     = require('firebase-admin');
-const stripe    = require('stripe')(functions.config().stripe.secret_key);
+const stripe    = require('stripe')(process.env.STRIPE_SECRET_KEY);
 
 admin.initializeApp();
 const db = admin.firestore();
 
 const PRICE_IDS = {
-  athlete_monthly:  functions.config().stripe.price_athlete_monthly,
-  athlete_yearly:   functions.config().stripe.price_athlete_yearly,
-  trainer_lifetime: functions.config().stripe.price_trainer_lifetime,
+  athlete_monthly:  process.env.PRICE_ATHLETE_MONTHLY,
+  athlete_yearly:   process.env.PRICE_ATHLETE_YEARLY,
+  trainer_lifetime: process.env.PRICE_TRAINER_LIFETIME,
 };
 
-const APP_URL = functions.config().app.url;
+const APP_URL = process.env.APP_URL;
 
 // ── Create Stripe checkout session ──
 exports.createCheckoutSession = functions.https.onCall(async (data, context) => {
@@ -71,7 +71,7 @@ exports.createPortalSession = functions.https.onCall(async (data, context) => {
 // ── Stripe webhook ──
 exports.stripeWebhook = functions.https.onRequest(async (req, res) => {
   const sig     = req.headers['stripe-signature'];
-  const secret  = functions.config().stripe.webhook_secret;
+  const secret  = process.env.STRIPE_WEBHOOK_SECRET;
   let event;
 
   try {
