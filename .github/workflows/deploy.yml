@@ -12,25 +12,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install lftp
+        run: sudo apt-get install -y lftp
+
       - name: Deploy via SFTP
-        uses: wlixcc/SFTP-Deploy-Action@v1.2.4
-        with:
-          server: ${{ secrets.FTP_HOST }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          remote_path: ${{ secrets.FTP_REMOTE_PATH }}
-          sftp_only: true
-          args: >
-            -o StrictHostKeyChecking=no
-          local_path: ./*
-          delete_remote_files: false
-          exclude: >
-            .git
-            .github
-            .claude
-            memory
-            firestore.rules
-            firebase-config.example.js
-            firebase-config.js
-            admin-cleanup.html
-            README.md
+        run: |
+          lftp -c "
+            set sftp:auto-confirm yes;
+            set net:max-retries 3;
+            set net:reconnect-interval-base 5;
+            open sftp://${{ secrets.FTP_USERNAME }}:${{ secrets.FTP_PASSWORD }}@${{ secrets.FTP_HOST }};
+            mirror --reverse --verbose \
+              --exclude-glob .git \
+              --exclude-glob .github/ \
+              --exclude-glob .claude/ \
+              --exclude-glob memory/ \
+              --exclude-glob firestore.rules \
+              --exclude-glob firebase-config.example.js \
+              --exclude-glob firebase-config.js \
+              --exclude-glob admin-cleanup.html \
+              --exclude-glob README.md \
+              . ${{ secrets.FTP_REMOTE_PATH }};
+          "
