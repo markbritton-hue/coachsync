@@ -165,6 +165,14 @@
     .btn-ex-skip:hover { border-color: #f59e0b; color: #f59e0b; }
     .btn-ex-skip.is-skipped { border-color: #f59e0b; color: #f59e0b; background: rgba(245,158,11,0.08); }
 
+    /* Superset check button active state */
+    #exerciseList button[id^="ss-check-"]:not(:disabled):hover {
+      transform: scale(1.08);
+    }
+    #exerciseList button[id^="ss-check-"]:disabled {
+      cursor: not-allowed;
+    }
+
     /* Previous week weight reference */
     .prev-weight {
       display: inline-flex; align-items: center; gap: 3px;
@@ -749,6 +757,8 @@
   let workoutStarted = false;
   let prevWeights    = new Map();
   let personalBests  = new Map();
+  const groupState   = new Map();   // groupId → { round, totalRounds, roundChecked, state }
+  let timerCompleteCallback = null;
   const todayKey     = new Date().toISOString().split('T')[0];
 
   // Compute week + day from programStartDate and daysPerWeek
@@ -977,6 +987,7 @@
     exerciseNotes = {};
     skipped       = new Set();
     substitutions = new Map();
+    groupState.clear();
     workoutStarted = false;
     todayLogId    = null;
 
@@ -1108,6 +1119,7 @@
   async function setDay(day) {
     currentDay = day;
     workoutStarted = false;
+    groupState.clear();
     await loadDayLog();
     saveWeekToStorage();
     document.querySelectorAll('.day-tab').forEach((btn, i) => {
@@ -1170,6 +1182,212 @@
     }));
   }
 
+  // ── Superset / Circuit helpers ──
+  const SS_COLORS = {A:'#f59e0b',B:'#a78bfa',C:'#34d399',D:'#f87171',E:'#60a5fa',F:'#fb923c',G:'#e879f9'};
+  function getGroupColor(g) { return SS_COLORS[(g||'').toUpperCase()] || '#3566AB'; }
+  function hexToRgb(hex) {
+    return `${parseInt(hex.slice(1,3),16)},${parseInt(hex.slice(3,5),16)},${parseInt(hex.slice(5,7),16)}`;
+  }
+
+  function initGroupState(groupId, exercises) {
+    if (!groupState.has(groupId)) {
+      const totalRounds = parseInt(exercises[0]?.sets) || 3;
+      groupState.set(groupId, { round: 1, totalRounds, roundChecked: new Set(), state: 'idle' });
+    }
+  }
+
+  function updateSupersetFooter(groupId, exercises) {
+    const gs    = groupState.get(groupId);
+    const color = getGroupColor(groupId);
+    const rgb   = hexToRgb(color);
+    const foot  = document.getElementById(`ss-foot-${groupId}`);
+    if (!foot || !gs) return;
+
+    if (gs.state === 'done') {
+      foot.innerHTML = `<span style="color:#22c55e;font-size:0.88rem;font-weight:700;"><i class="fa-solid fa-circle-check me-2"></i>All ${gs.totalRounds} round${gs.totalRounds!==1?'s':''} complete</span>`;
+    } else if (gs.state === 'resting') {
+      const hasNext = gs.round < gs.totalRounds;
+      foot.innerHTML = `
+        <span style="color:${color};font-size:0.85rem;font-weight:600;"><i class="fa-regular fa-clock me-2"></i>Resting…</span>
+        <div style="display:flex;gap:8px;">
+          <button onclick="skipSupersetRest('${groupId}')" style="background:none;border:1px solid rgba(${rgb},0.4);color:${color};font-weight:700;padding:7px 14px;border-radius:20px;cursor:pointer;font-size:0.82rem;">Skip Rest</button>
+          ${hasNext
+            ? `<button id="ss-next-${groupId}" onclick="nextSupersetRound('${groupId}')" disabled style="background:rgba(${rgb},0.1);border:1px solid rgba(${rgb},0.4);color:${color};font-weight:700;padding:7px 14px;border-radius:20px;cursor:pointer;font-size:0.82rem;opacity:0.4;">Round ${gs.round+1}</button>`
+            : `<button id="ss-next-${groupId}" onclick="completeSupersetGroup('${groupId}')" disabled style="background:rgba(${rgb},0.1);border:1px solid rgba(${rgb},0.4);color:${color};font-weight:700;padding:7px 14px;border-radius:20px;cursor:pointer;font-size:0.82rem;opacity:0.4;">Finish</button>`
+          }
+        </div>`;
+    } else if (gs.state === 'active') {
+      const allDone = exercises.every(ex => gs.roundChecked.has(ex.localIndex));
+      foot.innerHTML = `
+        <span style="color:rgba(255,255,255,0.4);font-size:0.82rem;">${gs.roundChecked.size} of ${exercises.length} done</span>
+        <button onclick="completeSupersetRound('${groupId}')" ${allDone?'':'disabled'} style="background:rgba(${rgb},0.12);border:1px solid rgba(${rgb},0.4);color:${color};font-weight:700;padding:7px 16px;border-radius:20px;cursor:pointer;font-size:0.85rem;${allDone?'':'opacity:0.4;'}">Complete Round ${gs.round}</button>`;
+    } else {
+      foot.innerHTML = `
+        <span style="color:rgba(255,255,255,0.35);font-size:0.82rem;">${exercises.length} exercise${exercises.length!==1?'s':''} · ${gs.totalRounds} round${gs.totalRounds!==1?'s':''}</span>
+        <button onclick="startSupersetRound('${groupId}')" ${workoutStarted?'':'disabled'} style="background:rgba(${rgb},0.12);border:1px solid rgba(${rgb},0.4);color:${color};font-weight:700;padding:7px 16px;border-radius:20px;cursor:pointer;font-size:0.85rem;${workoutStarted?'':'opacity:0.4;}'}">Start Round 1</button>`;
+    }
+  }
+
+  function renderSupersetCard(groupId, exercises, container) {
+    initGroupState(groupId, exercises);
+    const gs    = groupState.get(groupId);
+    const color = getGroupColor(groupId);
+    const rgb   = hexToRgb(color);
+
+    const card = document.createElement('div');
+    card.id = `ss-card-${groupId}`;
+    card.style.cssText = `background:rgba(17,64,132,0.4);border:1px solid rgba(${rgb},0.3);border-radius:12px;margin-bottom:8px;overflow:hidden;`;
+
+    // Header
+    const header = document.createElement('div');
+    header.style.cssText = `background:rgba(${rgb},0.07);border-bottom:1px solid rgba(${rgb},0.15);padding:9px 14px;display:flex;align-items:center;justify-content:space-between;`;
+    const isDone = gs.state === 'done';
+    header.innerHTML = `
+      <div style="display:flex;align-items:center;gap:8px;">
+        <i class="fa-solid fa-link" style="color:${color};font-size:0.75rem;"></i>
+        <span style="font-size:0.8rem;font-weight:800;color:${color};text-transform:uppercase;letter-spacing:0.5px;">Superset ${esc(groupId)}</span>
+      </div>
+      <span id="ss-pill-${groupId}" style="background:rgba(${isDone?'34,197,94':rgb},0.15);border:1px solid rgba(${isDone?'34,197,94':rgb},0.3);color:${isDone?'#22c55e':color};font-size:0.7rem;font-weight:700;padding:2px 10px;border-radius:25px;">
+        ${isDone ? 'Complete' : `Round ${gs.round} of ${gs.totalRounds}`}
+      </span>`;
+    card.appendChild(header);
+
+    // Exercise rows
+    exercises.forEach((ex, i) => {
+      const label   = groupId + (i + 1);
+      const checked = gs.state === 'done' || (gs.state === 'active' && gs.roundChecked.has(ex.localIndex));
+      const metricVal  = ex.value || ex.reps || '';
+      const metricUnit = ex.type === 'Timed' ? 'sec' : ex.type === 'Cals' ? 'cals' : 'reps';
+      const weekTarget = resolveWeekTargetWeight(ex, currentWeek);
+      const pb         = personalBests.get(ex.name);
+      const subName    = substitutions.get(ex.localIndex);
+
+      let pills = '';
+      if (ex.sets)              pills += `<span><i class="fa-solid fa-layer-group"></i> ${esc(ex.sets)} sets</span>`;
+      if (metricVal)            pills += `<span><i class="fa-solid fa-repeat"></i> ${esc(metricVal)} ${metricUnit}</span>`;
+      if (weekTarget||ex.weight) pills += `<span><i class="fa-solid fa-weight-hanging"></i> ${esc(weekTarget ? weekTarget+' lb' : ex.weight)}</span>`;
+      if (ex.rest)              pills += `<span><i class="fa-regular fa-clock"></i> ${esc(ex.rest)}s rest</span>`;
+      if (pb)                   pills += `<span class="pb-badge"><i class="fa-solid fa-trophy" style="font-size:0.65rem;"></i> PB: ${esc(pb)} lb</span>`;
+
+      const row = document.createElement('div');
+      row.id = `ss-row-${groupId}-${ex.localIndex}`;
+      row.style.cssText = `display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.05);transition:opacity 0.2s;${gs.state==='idle'?'opacity:0.65;':''}`;
+      row.innerHTML = `
+        <div style="width:28px;height:28px;border-radius:8px;background:rgba(${rgb},0.15);border:1px solid rgba(${rgb},0.3);color:${color};font-size:0.72rem;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${esc(label)}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:0.9rem;font-weight:700;color:${subName?'#a78bfa':'white'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(subName||ex.name)}</div>
+          ${subName?`<div style="font-size:0.68rem;color:rgba(167,139,250,0.7);margin-top:1px;"><i class="fa-solid fa-shuffle" style="font-size:0.6rem;"></i> sub for ${esc(ex.name)}</div>`:''}
+          <div class="exercise-details" style="margin-top:4px;">${pills}</div>
+          ${ex.notes?`<div style="font-size:0.72rem;color:rgba(255,255,255,0.3);margin-top:3px;font-style:italic;"><i class="fa-solid fa-whistle" style="font-size:0.62rem;margin-right:3px;"></i>${esc(ex.notes)}</div>`:''}
+        </div>
+        <button id="ss-check-${groupId}-${ex.localIndex}"
+                onclick="toggleSupersetEx('${groupId}',${ex.localIndex})"
+                ${gs.state==='active'?'':'disabled'}
+                style="width:34px;height:34px;border-radius:50%;background:${checked?'rgba(34,197,94,0.15)':'rgba(255,255,255,0.05)'};border:2px solid ${checked?'#22c55e':'rgba(255,255,255,0.15)'};color:${checked?'#22c55e':'rgba(255,255,255,0.3)'};cursor:pointer;font-size:0.9rem;display:flex;align-items:center;justify-content:center;transition:all 0.2s;flex-shrink:0;">
+          <i class="fa-solid fa-check"></i>
+        </button>`;
+      card.appendChild(row);
+    });
+
+    // Footer
+    const foot = document.createElement('div');
+    foot.id = `ss-foot-${groupId}`;
+    foot.style.cssText = `padding:10px 14px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(${rgb},0.1);`;
+    card.appendChild(foot);
+    container.appendChild(card);
+    updateSupersetFooter(groupId, exercises);
+  }
+
+  function toggleSupersetEx(groupId, localIndex) {
+    const gs = groupState.get(groupId);
+    if (!gs || gs.state !== 'active') return;
+    gs.roundChecked.has(localIndex) ? gs.roundChecked.delete(localIndex) : gs.roundChecked.add(localIndex);
+    const btn = document.getElementById(`ss-check-${groupId}-${localIndex}`);
+    const on  = gs.roundChecked.has(localIndex);
+    if (btn) {
+      btn.style.background  = on ? 'rgba(34,197,94,0.15)' : 'rgba(255,255,255,0.05)';
+      btn.style.borderColor = on ? '#22c55e' : 'rgba(255,255,255,0.15)';
+      btn.style.color       = on ? '#22c55e' : 'rgba(255,255,255,0.3)';
+    }
+    const exercises = getDayExercises().filter(ex => ex.group?.toUpperCase() === groupId);
+    updateSupersetFooter(groupId, exercises);
+  }
+
+  function startSupersetRound(groupId) {
+    if (!workoutStarted) { showToast('Tap "Start Workout" to begin.'); return; }
+    const gs = groupState.get(groupId);
+    if (!gs) return;
+    gs.state = 'active';
+    gs.roundChecked = new Set();
+    const exercises = getDayExercises().filter(ex => ex.group?.toUpperCase() === groupId);
+    exercises.forEach(ex => {
+      const btn = document.getElementById(`ss-check-${groupId}-${ex.localIndex}`);
+      if (btn) btn.disabled = false;
+      const row = document.getElementById(`ss-row-${groupId}-${ex.localIndex}`);
+      if (row) row.style.opacity = '1';
+    });
+    updateSupersetFooter(groupId, exercises);
+  }
+
+  function completeSupersetRound(groupId) {
+    const gs = groupState.get(groupId);
+    if (!gs || gs.state !== 'active') return;
+    gs.state = 'resting';
+    const exercises = getDayExercises().filter(ex => ex.group?.toUpperCase() === groupId);
+    exercises.forEach(ex => {
+      const btn = document.getElementById(`ss-check-${groupId}-${ex.localIndex}`);
+      if (btn) btn.disabled = true;
+    });
+    const restSecs = parseInt(exercises[0]?.rest) || getDefaultRestSeconds();
+    startProgrammedRest(restSecs, () => {
+      const nextBtn = document.getElementById(`ss-next-${groupId}`);
+      if (nextBtn) { nextBtn.disabled = false; nextBtn.style.opacity = '1'; }
+    });
+    updateSupersetFooter(groupId, exercises);
+  }
+
+  function skipSupersetRest(groupId) {
+    stopTimerInterval();
+    timerCompleteCallback = null;
+    renderTimerTools();
+    const gs = groupState.get(groupId);
+    if (!gs) return;
+    if (gs.round >= gs.totalRounds) { completeSupersetGroup(groupId); } else { nextSupersetRound(groupId); }
+  }
+
+  function nextSupersetRound(groupId) {
+    const gs = groupState.get(groupId);
+    if (!gs) return;
+    gs.round++;
+    gs.roundChecked = new Set();
+    gs.state = 'idle';
+    const pill = document.getElementById(`ss-pill-${groupId}`);
+    if (pill) pill.textContent = `Round ${gs.round} of ${gs.totalRounds}`;
+    const exercises = getDayExercises().filter(ex => ex.group?.toUpperCase() === groupId);
+    exercises.forEach(ex => {
+      const btn = document.getElementById(`ss-check-${groupId}-${ex.localIndex}`);
+      if (btn) { btn.style.background='rgba(255,255,255,0.05)'; btn.style.borderColor='rgba(255,255,255,0.15)'; btn.style.color='rgba(255,255,255,0.3)'; }
+    });
+    startSupersetRound(groupId);
+  }
+
+  function completeSupersetGroup(groupId) {
+    const gs = groupState.get(groupId);
+    if (!gs) return;
+    gs.state = 'done';
+    const exercises = getDayExercises().filter(ex => ex.group?.toUpperCase() === groupId);
+    exercises.forEach(ex => {
+      completed.add(ex.localIndex.toString());
+      const btn = document.getElementById(`ss-check-${groupId}-${ex.localIndex}`);
+      if (btn) { btn.style.background='rgba(34,197,94,0.15)'; btn.style.borderColor='#22c55e'; btn.style.color='#22c55e'; btn.disabled=true; }
+    });
+    const pill = document.getElementById(`ss-pill-${groupId}`);
+    if (pill) { pill.textContent='Complete'; pill.style.color='#22c55e'; pill.style.background='rgba(34,197,94,0.15)'; pill.style.borderColor='rgba(34,197,94,0.3)'; }
+    updateSupersetFooter(groupId, exercises);
+    updateProgress();
+    saveProgress();
+  }
+
   // ── Render exercises ──
   function renderExercises() {
     const list = document.getElementById('exerciseList');
@@ -1204,7 +1422,22 @@
       btnLog.style.display      = 'none';
     }
 
+    // Build superset group map (preserves order of first appearance)
+    const groupMap = new Map();
     dayExercises.forEach(ex => {
+      const g = ex.group?.toUpperCase();
+      if (g) { if (!groupMap.has(g)) groupMap.set(g, []); groupMap.get(g).push(ex); }
+    });
+    const ssRendered = new Set();
+
+    dayExercises.forEach(ex => {
+      // Superset: render card once per group, skip individual render for grouped exercises
+      const exGroup = ex.group?.toUpperCase();
+      if (exGroup) {
+        if (!ssRendered.has(exGroup)) { ssRendered.add(exGroup); renderSupersetCard(exGroup, groupMap.get(exGroup), list); }
+        return;
+      }
+
       const gi      = ex.globalIndex;
       const li      = ex.localIndex;
       const key     = li.toString();
@@ -1457,10 +1690,11 @@
     timerRunning = false;
   }
 
-  function startProgrammedRest() {
+  function startProgrammedRest(overrideSeconds, onComplete) {
     stopTimerInterval();
     timerMode = 'rest';
-    timerSeconds = getDefaultRestSeconds();
+    timerSeconds = overrideSeconds ?? getDefaultRestSeconds();
+    timerCompleteCallback = onComplete || null;
     timerRunning = true;
     renderTimerTools();
     timerInterval = setInterval(() => {
@@ -1470,6 +1704,7 @@
         stopTimerInterval();
         renderTimerTools();
         showToast('Rest complete.');
+        if (timerCompleteCallback) { timerCompleteCallback(); timerCompleteCallback = null; }
       }
     }, 1000);
   }

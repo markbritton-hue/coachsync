@@ -834,6 +834,16 @@
     return parseInt(str) || 4;
   }
 
+  // ── Superset group colours ──
+  const GROUP_COLORS = {A:'#f59e0b',B:'#a78bfa',C:'#34d399',D:'#f87171',E:'#60a5fa',F:'#fb923c',G:'#e879f9'};
+  function updateGroupStyle(idx) {
+    const row = document.getElementById(`ex-${idx}`);
+    const val = document.getElementById(`ex-group-${idx}`)?.value.trim().toUpperCase();
+    const c   = val && GROUP_COLORS[val] ? GROUP_COLORS[val] : null;
+    row.style.borderLeft    = c ? `3px solid ${c}` : '';
+    row.style.paddingLeft   = c ? '14px' : '';
+  }
+
   // Build / rebuild the day tabs + panels
   function buildDayUI(count, existingDays = []) {
     dayCount    = count;
@@ -942,6 +952,7 @@
         notes:       (document.getElementById('ex-notes-' + idx)?.value  || '').trim(),
         videoUrl:    (document.getElementById('ex-video-' + idx)?.value  || '').trim(),
         substitutes: (document.getElementById('ex-subs-'  + idx)?.value  || '').split(',').map(s => s.trim()).filter(Boolean),
+        group:       (document.getElementById('ex-group-' + idx)?.value  || '').trim().toUpperCase() || null,
       };
     }).filter(ex => ex.name);
 
@@ -1071,12 +1082,17 @@
             <span class="ex-mini-label"><i class="fa-solid fa-shuffle" style="color:#a78bfa;margin-right:4px;"></i>Allowed Substitutes <span style="font-weight:400;text-transform:none;opacity:0.6;">(comma-separated)</span></span>
             <input class="ex-input" id="ex-subs-${idx}" placeholder="e.g. Dumbbell Press, Machine Press" value="${esc((data.substitutes||[]).join(', '))}" />
           </div>
+          <div class="ex-notes" style="margin-top:6px;">
+            <span class="ex-mini-label"><i class="fa-solid fa-link" style="color:#f59e0b;margin-right:4px;"></i>Superset / Circuit Group <span style="font-weight:400;text-transform:none;opacity:0.6;">(A, B, C… — same letter = same group)</span></span>
+            <input class="ex-input" id="ex-group-${idx}" placeholder="e.g. A" value="${esc(data.group||'')}" maxlength="2" style="text-transform:uppercase;width:80px;" oninput="this.value=this.value.toUpperCase();updateGroupStyle(${idx})" />
+          </div>
           <div class="ex-weekly-strip${hasWeekly ? ' open' : ''}" id="ex-weekly-strip-${idx}" data-ex-idx="${idx}"></div>
         </div>
       </div>`);
 
     if (hasWeekly) renderWeeklyStrip(idx, data.weeklyPercents);
     updateTargetWeight(idx);
+    if (data.group) updateGroupStyle(idx);
     updateDayHint(dayIdx);
   }
 
@@ -1220,9 +1236,11 @@
           targetWeight: getTargetWeightValue(idx),
           weeklyPercents: document.getElementById(`ex-weekly-strip-${idx}`)?.classList.contains('open')
             ? collectWeeklyPercents(idx) : [],
-          rest:     (document.getElementById('ex-rest-'  + idx)?.value  || '').trim(),
-          notes:    (document.getElementById('ex-notes-' + idx)?.value  || '').trim(),
-          videoUrl: (document.getElementById('ex-video-' + idx)?.value  || '').trim(),
+          rest:       (document.getElementById('ex-rest-'  + idx)?.value  || '').trim(),
+          notes:      (document.getElementById('ex-notes-' + idx)?.value  || '').trim(),
+          videoUrl:   (document.getElementById('ex-video-' + idx)?.value  || '').trim(),
+          substitutes:(document.getElementById('ex-subs-'  + idx)?.value  || '').split(',').map(s=>s.trim()).filter(Boolean),
+          group:      (document.getElementById('ex-group-' + idx)?.value  || '').trim().toUpperCase() || null,
         };
       }).filter(ex => ex.name);
       result.push({ label: `Day ${d + 1}`, exercises });
